@@ -56,7 +56,7 @@ copy_one() {   # $1=src $2=dst
 
 echo
 echo "-- 脚本 --"
-for f in "$SRC"/scripts/*.py; do
+for f in "$SRC"/scripts/*.py "$SRC"/scripts/*.xml; do
   [ -f "$f" ] && copy_one "$f" "$ROOT/scripts/$(basename "$f")"
 done
 
