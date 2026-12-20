@@ -8,6 +8,7 @@
 #     RFP_ROOT=/some/dir bash bootstrap.sh
 #     bash bootstrap.sh --root=/some/dir
 #     bash bootstrap.sh --db-src=/old/db  # 直接复用已建好的 UniRef30 数据库（符号链接，不下载）
+#     bash bootstrap.sh --ckpt-src=/old/ckpt  # 从旧 root 直接复用模型权重（foundry 下载偶发截断）
 #     bash bootstrap.sh --no-pyro    # 不装 PyRosetta（只装 RFD3/MPNN + ColabFold）
 #     bash bootstrap.sh --threads=16 # 默认 OMP 线程数
 #
@@ -27,6 +28,7 @@ set -u
 ROOT="${RFP_ROOT:-$HOME/rfpeptides}"
 WITH_DB=0
 DB_SRC=""
+CKPT_SRC=""
 WITH_PYRO=1
 THREADS="${RFP_THREADS:-16}"
 
@@ -34,6 +36,7 @@ for a in "$@"; do
   case "$a" in
     --with-db)    WITH_DB=1 ;;
     --db-src=*)   DB_SRC="${a#--db-src=}"; WITH_DB=1 ;;
+    --ckpt-src=*) CKPT_SRC="${a#--ckpt-src=}" ;;
     --no-pyro)    WITH_PYRO=0 ;;
     --root=*)     ROOT="${a#--root=}" ;;
     --threads=*)  THREADS="${a#--threads=}" ;;
@@ -253,6 +256,15 @@ echo "  [ok]   $ROOT/env.sh, env_rfd3.sh, env_cf.sh"
 say "6. 模型权重 -> $ROOT/ckpt"
 mkdir -p "$ROOT/ckpt"
 
+# 从旧 root 直接拷贝权重（可选）。foundry 下载偶发截断（曾把 81 MB 报成 Successfully installed）
+if [ -n "$CKPT_SRC" ]; then
+  for f in rfd3_latest.ckpt proteinmpnn_v_48_020.pt ligandmpnn_v_32_010_25.pt solublempnn_v_48_020.pt; do
+    if [ -s "$CKPT_SRC/$f" ] && [ ! -s "$ROOT/ckpt/$f" ]; then
+      cp -f "$CKPT_SRC/$f" "$ROOT/ckpt/$f" && echo "  [copy] $f"
+    fi
+  done
+fi
+
 if [ -x "$CONDA/envs/rfd3/bin/foundry" ]; then
   FOUNDRY="$CONDA/envs/rfd3/bin/foundry"
 else
@@ -272,6 +284,14 @@ if [ -n "$FOUNDRY" ]; then
     "$FOUNDRY" install "$m" --checkpoint-dir "$ROOT/ckpt" >> "$ROOT/logs/weights.log" 2>&1 || true
   done
   ls -lh "$ROOT/ckpt/" 2>/dev/null | sed 's/^/    /'
+  # 权重完整性检查：rfd3_latest.ckpt 正常约 2.69 GB
+  if [ -f "$ROOT/ckpt/rfd3_latest.ckpt" ]; then
+    ck_n=$(stat -c %s "$ROOT/ckpt/rfd3_latest.ckpt" 2>/dev/null || echo 0)
+    if [ "$ck_n" -lt 2000000000 ]; then
+      echo "  [warn] rfd3_latest.ckpt 只有 $((ck_n / 1048576)) MB（应约 2566 MB）—— 下载被截断"
+      echo "         重跑本脚本，或用 --ckpt-src=/old_root/ckpt 直接复用已有权重"
+    fi
+  fi
 fi
 
 # ---------- 7. UniRef30 数据库 ----------
