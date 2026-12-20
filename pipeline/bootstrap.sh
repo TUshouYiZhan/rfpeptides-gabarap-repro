@@ -46,20 +46,47 @@ DL="$ROOT/download"
 say()  { printf '\n[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
 die()  { echo "ERROR: $*" >&2; exit 1; }
 
-# 下载器：有 aria2c 就多连接续传，否则 curl
+# 远端文件大小（字节）；拿不到就返回空
+remote_size() {
+  curl -sIL "$1" | tr -d '\r' | awk 'tolower($1)=="content-length:"{v=$2} END{print v}'
+}
+
+# 下载器：有 aria2c 就多连接续传，否则 curl -C - 断点续传。
+# 两个关键点：
+#   1) 下载完才写 <out>.ok 标记 —— 半截文件不会被当成"已存在"跳过
+#   2) 循环重试：curl 退出码 18（连接中断）不在 --retry 的自动重试范围里，
+#      必须由 shell 自己循环续传
 fetch() {  # $1=url  $2=保存路径
-  if [ -s "$2" ]; then
-    echo "  [skip] $(basename "$2") 已存在 ($(du -h "$2" | cut -f1))"
+  url="$1"; out="$2"; try=0; ok=0
+  if [ -s "$out" ] && [ -f "$out.ok" ]; then
+    echo "  [skip] $(basename "$out") 已存在 ($(du -h "$out" | cut -f1))"
     return 0
   fi
-  mkdir -p "$(dirname "$2")"
-  if command -v aria2c >/dev/null 2>&1; then
-    aria2c -x 16 -s 16 -k 1M -c -d "$(dirname "$2")" -o "$(basename "$2")" "$1" \
-      || die "下载失败: $1"
-  else
-    curl -L --retry 5 -C - -o "$2" "$1" || die "下载失败: $1"
+  mkdir -p "$(dirname "$out")"
+  if [ -s "$out" ]; then
+    rs=$(remote_size "$url")
+    ls=$(stat -c %s "$out" 2>/dev/null || echo 0)
+    if [ -n "$rs" ] && [ "$ls" = "$rs" ]; then
+      touch "$out.ok"
+      echo "  [skip] $(basename "$out") 下载完整 ($(du -h "$out" | cut -f1))"
+      return 0
+    fi
+    echo "  [resume] $(basename "$out") 已有 $(du -h "$out" | cut -f1)，断点续传 ..."
   fi
-  echo "  [ok]   $(basename "$2") ($(du -h "$2" | cut -f1))"
+  while [ "$try" -lt 10 ]; do
+    try=$((try+1))
+    if command -v aria2c >/dev/null 2>&1; then
+      aria2c -x 16 -s 16 -k 1M -c --allow-overwrite=true --auto-file-renaming=false \
+        -d "$(dirname "$out")" -o "$(basename "$out")" "$url" && ok=1 && break
+    else
+      curl -L --fail --retry 2 -C - -o "$out" "$url" && ok=1 && break
+    fi
+    echo "  [retry $try/10] $(basename "$out") 下载中断，5 秒后续传 ..."
+    sleep 5
+  done
+  [ "$ok" = 1 ] || { echo "ERROR: 下载失败（已重试 10 次）: $url"; return 1; }
+  touch "$out.ok"
+  echo "  [ok]   $(basename "$out") ($(du -h "$out" | cut -f1))"
 }
 
 echo "=============================================="
@@ -87,14 +114,9 @@ if [ -x "$CONDA/bin/conda" ]; then
   echo "  [skip] $CONDA 已存在"
 else
   SH="$DL/Miniconda3-py310_24.1.2-0-Linux-x86_64.sh"
-  if [ ! -s "$SH" ]; then
-    echo "  下载 Miniconda3 py310_24.1.2 ..."
-    curl -L --retry 3 -C - -o "$SH" \
-      "https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/Miniconda3-py310_24.1.2-0-Linux-x86_64.sh" \
-      || curl -L --retry 3 -C - -o "$SH" \
-      "https://repo.anaconda.com/miniconda/Miniconda3-py310_24.1.2-0-Linux-x86_64.sh" \
-      || die "Miniconda 下载失败"
-  fi
+  fetch "https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/Miniconda3-py310_24.1.2-0-Linux-x86_64.sh" "$SH" \
+    || fetch "https://repo.anaconda.com/miniconda/Miniconda3-py310_24.1.2-0-Linux-x86_64.sh" "$SH" \
+    || die "Miniconda 下载失败"
   bash "$SH" -b -p "$CONDA" > "$ROOT/logs/miniconda.log" 2>&1 \
     || die "Miniconda 安装失败，见 $ROOT/logs/miniconda.log"
   echo "  [ok]   $CONDA"
@@ -116,7 +138,8 @@ if [ "$WITH_PYRO" = 1 ]; then
     echo "  [skip] PyRosetta 已装"
   else
     WH="$DL/pyrosetta-2024.39+release.59628fb-cp310-cp310-linux_x86_64.whl"
-    fetch "https://graylab.jhu.edu/download/PyRosetta4/archive/release/PyRosetta4.Release.python310.linux.wheel/pyrosetta-2024.39+release.59628fb-cp310-cp310-linux_x86_64.whl" "$WH"
+    fetch "https://graylab.jhu.edu/download/PyRosetta4/archive/release/PyRosetta4.Release.python310.linux.wheel/pyrosetta-2024.39+release.59628fb-cp310-cp310-linux_x86_64.whl" "$WH" \
+      || die "PyRosetta wheel 下载失败"
     "$CONDA/envs/pyro/bin/pip" install --no-cache-dir "$WH" > "$ROOT/logs/pyrosetta.log" 2>&1 \
       || die "PyRosetta 安装失败，见 $ROOT/logs/pyrosetta.log"
     echo "  [ok]   PyRosetta"
@@ -255,18 +278,9 @@ if [ "$WITH_DB" = 1 ]; then
     echo "  [skip] $ROOT/db/uniref30_2302_db 已存在"
   else
     TGZ="$ROOT/db/uniref30_2302.tar.gz"
-    if [ ! -s "$TGZ" ]; then
-      echo "  下载 uniref30_2302.tar.gz (102.9 GB) ... 可 Ctrl+C，重跑会续传"
-      if command -v aria2c >/dev/null 2>&1; then
-        aria2c -x 16 -s 16 -k 1M -c -d "$ROOT/db" -o uniref30_2302.tar.gz \
-          "https://wwwuser.gwdg.de/~compbiol/colabfold/uniref30_2302.tar.gz" \
-          || die "数据库下载失败"
-      else
-        curl -L --retry 10 -C - -o "$TGZ" \
-          "https://wwwuser.gwdg.de/~compbiol/colabfold/uniref30_2302.tar.gz" \
-          || die "数据库下载失败"
-      fi
-    fi
+    echo "  下载 uniref30_2302.tar.gz (102.9 GB) ... 可 Ctrl+C，重跑会续传"
+    fetch "https://wwwuser.gwdg.de/~compbiol/colabfold/uniref30_2302.tar.gz" "$TGZ" \
+      || die "数据库下载失败"
     echo "  解压 ..."
     tar -xzf "$TGZ" -C "$ROOT/db" || die "解压失败"
     MM="$CONDA/envs/cf/bin/mmseqs"
