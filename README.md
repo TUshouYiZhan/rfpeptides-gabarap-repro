@@ -109,6 +109,9 @@ cd rfpeptides-gabarap-repro/pipeline
 bash bootstrap.sh
 #    需要做 AF2 自洽性验证时，连 UniRef30 一起装（102.9 GB 下载 → 580 GB 磁盘，+1–3 小时）
 #    bash bootstrap.sh --with-db
+#    已有别处的 UniRef30 库（解压+建索引过）可直接复用，不下载：
+#    bash bootstrap.sh --with-db --db-src=$HOME/old_root/db
+#    已有压缩包（uniref30_2302.tar.gz，102,918,187,842 B）也可放 $RFP_ROOT/db/ 再跑 --with-db，会跳过下载
 
 # 2) 校验靶点
 bash run_target.sh gabarap --check
@@ -158,7 +161,7 @@ nohup bash run_target.sh gabarap --n-backbones 200 --rounds 4 --jobs 4 --threads
 | RFD3 权重 `rfd3_latest.ckpt` | 2.5 GB | `foundry install rfd3 --checkpoint-dir ckpt/`（bootstrap 自动做） |
 | ProteinMPNN 权重 | 6–11 MB | `foundry install proteinmpnn ligandmpnn solublempnn` |
 | conda 环境（pyro / rfd3 / cf） | ≈ 11 GB | `bootstrap.sh` 重建（快照见 `env/`） |
-| UniRef30 2302（AF2 的 MSA 用） | 102.9 GB 压缩 → ≈ 580 GB | `bootstrap.sh --with-db` |
+| UniRef30 2302（AF2 的 MSA 用） | 102.9 GB 压缩 → ≈ 580 GB | `bootstrap.sh --with-db`（下载并建索引）；或 `--db-src=/old/db` 复用；或把 tar.gz 放到 `$RFP_ROOT/db/` 再跑（跳过下载） |
 | 800 条 relaxed PDB | ≈ 136 MB | 在服务器 `$RFP_ROOT/pipeline/runs/gabarap/`，或重跑 Stage1–2 |
 | 两个文档 PDF | 0.5 + 0.6 MB | 未随仓库发布（含内部地址，见 docs/README.md） |
 

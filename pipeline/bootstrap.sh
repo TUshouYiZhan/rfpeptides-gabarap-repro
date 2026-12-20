@@ -7,6 +7,7 @@
 #     bash bootstrap.sh --with-db    # 再加 UniRef30 2302（~100 GB 下载 / 580 GB 磁盘）
 #     RFP_ROOT=/some/dir bash bootstrap.sh
 #     bash bootstrap.sh --root=/some/dir
+#     bash bootstrap.sh --db-src=/old/db  # 直接复用已建好的 UniRef30 数据库（符号链接，不下载）
 #     bash bootstrap.sh --no-pyro    # 不装 PyRosetta（只装 RFD3/MPNN + ColabFold）
 #     bash bootstrap.sh --threads=16 # 默认 OMP 线程数
 #
@@ -25,12 +26,14 @@ set -u
 
 ROOT="${RFP_ROOT:-$HOME/rfpeptides}"
 WITH_DB=0
+DB_SRC=""
 WITH_PYRO=1
 THREADS="${RFP_THREADS:-16}"
 
 for a in "$@"; do
   case "$a" in
     --with-db)    WITH_DB=1 ;;
+    --db-src=*)   DB_SRC="${a#--db-src=}"; WITH_DB=1 ;;
     --no-pyro)    WITH_PYRO=0 ;;
     --root=*)     ROOT="${a#--root=}" ;;
     --threads=*)  THREADS="${a#--threads=}" ;;
@@ -274,8 +277,15 @@ fi
 # ---------- 7. UniRef30 数据库 ----------
 if [ "$WITH_DB" = 1 ]; then
   say "7. UniRef30 2302 数据库（下载 102.9 GB + 解压 + 建索引，约 1-3 小时）"
-  if [ -d "$ROOT/db/uniref30_2302_db" ]; then
-    echo "  [skip] $ROOT/db/uniref30_2302_db 已存在"
+  if [ -s "$ROOT/db/uniref30_2302_db.idx" ]; then
+    echo "  [skip] $ROOT/db/uniref30_2302_db.idx 已存在（数据库已建好索引）"
+  elif [ -n "$DB_SRC" ] && [ -s "$DB_SRC/uniref30_2302_db.idx" ]; then
+    echo "  [link] 复用已有数据库：$DB_SRC"
+    for f in "$DB_SRC"/uniref30_2302*; do
+      [ -e "$f" ] || continue
+      b=$(basename "$f")
+      [ -e "$ROOT/db/$b" ] || ln -s "$f" "$ROOT/db/$b"
+    done
   else
     TGZ="$ROOT/db/uniref30_2302.tar.gz"
     echo "  下载 uniref30_2302.tar.gz (102.9 GB) ... 可 Ctrl+C，重跑会续传"
@@ -321,7 +331,7 @@ echo "===== cf ====="
 [ -x "$CONDA/envs/cf/bin/colabfold_batch" ] && "$CONDA/envs/cf/bin/colabfold_batch" --help >/dev/null 2>&1 && echo "colabfold OK"
 [ -x "$CONDA/envs/cf/bin/mmseqs" ] && echo "mmseqs OK"
 echo "===== 数据库 ====="
-[ -d "$ROOT/db/uniref30_2302_db" ] && echo "UniRef30 OK" || echo "UniRef30 未安装（--with-db）"
+[ -s "$ROOT/db/uniref30_2302_db.idx" ] && echo "UniRef30 OK" || echo "UniRef30 未安装（--with-db）"
 echo "===== 磁盘 ====="
 du -sh "$ROOT"/* 2>/dev/null | sort -h | tail -8
 EOF
