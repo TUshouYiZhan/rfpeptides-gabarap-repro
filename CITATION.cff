@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this code or data, please cite the original paper and this repository."
+title: "RFpeptides reproduction: de novo design of macrocyclic peptide binders against GABARAP"
+type: software
+version: 1.0.0
+license: MIT
+authors:
+  - name: "RFpeptides-GABARAP reproduction authors"
+repository-code: "<repo-url>"
+references:
+  - type: article
+    title: "De novo design of macrocyclic peptide binders"
+    authors:
+      - name: "Rettie, S."
+      - name: "Juergens, D."
+      - name: "Adebomi, V."
+      - name: "et al."
+    journal: "Nature Chemical Biology"
+    volume: 21
+    start: 1948
+    end: 1956
+    year: 2025
+    doi: 10.1038/s41589-025-01929-w

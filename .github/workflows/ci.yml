@@ -1,0 +1,34 @@
+name: syntax-check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: bash -n
+        run: |
+          for f in pipeline/*.sh; do
+            echo "== $f"
+            bash -n "$f"
+          done
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: python compile
+        run: python -m py_compile pipeline/scripts/*.py
+
+      - name: json valid
+        run: |
+          python - <<'PY'
+          import glob, json
+          for f in glob.glob('pipeline/targets/*.json'):
+              json.load(open(f, encoding='utf-8'))
+              print('json ok:', f)
+          PY

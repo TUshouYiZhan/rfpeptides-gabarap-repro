@@ -1,0 +1,39 @@
+# --- 环境 / 权重 / 数据库（不进 git）---
+miniconda3/
+envs/
+ckpt/
+db/
+*.ckpt
+*.pt
+*.pth
+*.whl
+*.tar.gz
+*.tgz
+
+# --- 运行产物 ---
+output/
+output_*/
+pipeline/output/
+pipeline/runs/
+.state/
+*.log
+*.bak
+*.bak.*
+
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# --- 编辑器 / 系统 ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- 个人 / 机密 ---
+.ssh/
+*.pem
+*.key
+.env

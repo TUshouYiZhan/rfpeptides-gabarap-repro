@@ -1,0 +1,122 @@
+# packages in environment at <RFP_ROOT>/miniconda3/envs/cf:
+#
+# Name                    Version                   Build  Channel
+_libgcc_mutex             0.1                        main  
+_openmp_mutex             5.1                      52_gnu  
+absl-py                   2.5.1                    pypi_0    pypi
+alphafold-colabfold       2.3.18                   pypi_0    pypi
+appdirs                   1.4.4                    pypi_0    pypi
+aria2                     1.37.0               h4b33fff_4    conda-forge
+attrs                     26.1.0             pyhcf101f3_0    conda-forge
+biopython                 1.85                     pypi_0    pypi
+bzip2                     1.0.8                h5eee18b_6  
+c-ares                    1.34.9               hebe6cf0_0    conda-forge
+ca-certificates           2026.11.20           hbd8a1cb_0    conda-forge
+certifi                   2026.11.20               pypi_0    pypi
+charset-normalizer        3.5.3                    pypi_0    pypi
+chex                      0.1.86                   pypi_0    pypi
+colabfold                 1.6.2                    pypi_0    pypi
+contextlib2               21.6.0                   pypi_0    pypi
+contourpy                 1.3.2                    pypi_0    pypi
+cycler                    0.12.1                   pypi_0    pypi
+dm-haiku                  0.0.16                   pypi_0    pypi
+dm-tree                   0.1.8                    pypi_0    pypi
+expat                     2.11.0               hd2095e1_0    conda-forge
+fonttools                 4.65.0                   pypi_0    pypi
+gawk                      5.4.2                h3da4d68_0    conda-forge
+gmp                       6.3.0                hfd2156b_3    conda-forge
+idna                      3.21                     pypi_0    pypi
+immutabledict             4.3.1                    pypi_0    pypi
+importlib-metadata        8.9.0                    pypi_0    pypi
+jax                       0.6.2                    pypi_0    pypi
+jaxlib                    0.6.2                    pypi_0    pypi
+jmp                       0.0.4                    pypi_0    pypi
+kiwisolver                1.5.1                    pypi_0    pypi
+lcms2                     2.20                 h9073bf1_0    conda-forge
+ld_impl_linux-64          2.40                 h12ee557_0  
+lerc                      4.3.0                he78707d_0    conda-forge
+libabseil                 20260526.0      cxx17_hbb87c76_4    conda-forge
+libasprintf               1.0                  h0e23cf9_1    conda-forge
+libblas                   3.11.0          12_h4a7cf45_openblas    conda-forge
+libcblas                  3.11.0          12_h0358290_openblas    conda-forge
+libdeflate                1.27                 h3e2fecd_0    conda-forge
+libexpat                  2.11.0               hd2095e1_0    conda-forge
+libffi                    3.4.4                h6a678d5_1  
+libfreetype               2.15.0               ha770c72_0    conda-forge
+libfreetype6              2.15.0               h5e6c136_0    conda-forge
+libgcc                    16.2.0               ha9f2e26_7    conda-forge
+libgcc-ng                 16.2.0               h69a702a_7    conda-forge
+libgettextpo              1.0                  h0e23cf9_1    conda-forge
+libgfortran               16.2.0               h69a702a_7    conda-forge
+libgfortran5              16.2.0               h6b99dfc_7    conda-forge
+libiconv                  1.18                 h0cb94f2_3    conda-forge
+libjpeg-turbo             3.2.1                h7cc23a3_0    conda-forge
+liblapack                 3.11.0          12_h47877c9_openblas    conda-forge
+liblzma                   5.8.5                h7cc23a3_0    conda-forge
+liblzma-devel             5.8.5                h7cc23a3_0    conda-forge
+libnsl                    2.0.1                hb9d3cd8_1    conda-forge
+libopenblas               0.3.34          pthreads_hf13c14d_2    conda-forge
+libpng                    1.6.59               h922cc85_0    conda-forge
+libsqlite                 3.55.0             h0737f62_100    conda-forge
+libssh2                   1.11.1               h1814cea_3    conda-forge
+libstdcxx                 16.2.0               h934c35e_7    conda-forge
+libstdcxx-ng              16.2.0               hdf11a46_7    conda-forge
+libtiff                   4.7.2                h57b6509_4    conda-forge
+libuuid                   2.42.4               hcfc3c73_1    conda-forge
+libwebp-base              1.6.0                hd42ef1d_1    conda-forge
+libxcb                    1.17.0               h9b100fa_0  
+libxcrypt                 4.4.38               h280c20c_0    conda-forge
+libxml2                   2.15.4               ha7a5771_2    conda-forge
+libxml2-16                2.15.4               hbdfff7e_2    conda-forge
+libzlib                   1.3.2                hc0fcb76_4    conda-forge
+matplotlib                3.10.9                   pypi_0    pypi
+ml-collections            0.1.0                    pypi_0    pypi
+ml-dtypes                 0.5.1                    pypi_0    pypi
+ml_dtypes                 0.5.4           np2py310h3d4ba91_1    conda-forge
+mmseqs2                   20.ae60e             he833c27_0    bioconda
+mpfr                      4.2.2                ha2cb11d_1    conda-forge
+ncurses                   6.6                  hdb14827_1    conda-forge
+numpy                     2.2.6           py310hefbff90_0    conda-forge
+openjpeg                  2.5.4                heb1ab33_2    conda-forge
+openssl                   3.6.5                h781a0a9_0    conda-forge
+opt-einsum                3.4.0                    pypi_0    pypi
+orjson                    3.13.0                   pypi_0    pypi
+packaging                 26.3            py310h06a4308_0  
+pandas                    2.2.3                    pypi_0    pypi
+pillow                    12.3.0          py310h5a73078_0    conda-forge
+pip                       26.2.2             pyhc872135_0  
+pthread-stubs             0.3                  h0ce48e5_1  
+py3dmol                   2.5.5                    pypi_0    pypi
+pyparsing                 3.3.3                    pypi_0    pypi
+python                    3.10.22         h267e890_0_cpython    conda-forge
+python-dateutil           3.0.0                    pypi_0    pypi
+python-tzdata             2026.3             pyhd8ed1ab_0    conda-forge
+python_abi                3.10                    9_cp310    conda-forge
+pytz                      2026.6                   pypi_0    pypi
+pyyaml                    6.0.4                    pypi_0    pypi
+readline                  8.3                  hc2a1206_0  
+requests                  2.34.2                   pypi_0    pypi
+scipy                     1.15.3                   pypi_0    pypi
+setuptools                84.2.1          py310h06a4308_0  
+six                       1.17.0             pyhe01879c_1    conda-forge
+sqlite                    3.50.2               hb25bd0a_1  
+tabulate                  0.10.0                   pypi_0    pypi
+tk                        8.6.15               h54e0aa7_0  
+toolz                     1.2.0                    pypi_0    pypi
+tqdm                      4.70.1                   pypi_0    pypi
+typing-extensions         4.16.0                   pypi_0    pypi
+tzdata                    2026.6                   pypi_0    pypi
+urllib3                   2.8.0                    pypi_0    pypi
+wheel                     0.48.0          py310h06a4308_0  
+wrapt                     2.4.0           py310h83e8816_0    conda-forge
+xorg-libx11               1.8.12               h9b100fa_1  
+xorg-libxau               1.0.12               h9b100fa_0  
+xorg-libxdmcp             1.1.5                h9b100fa_0  
+xorg-xorgproto            2024.1               h5eee18b_1  
+xz                        5.8.5                h82af818_0    conda-forge
+xz-gpl-tools              5.8.5                h82af818_0    conda-forge
+xz-tools                  5.8.5                h7cc23a3_0    conda-forge
+zipp                      4.1.2                    pypi_0    pypi
+zlib                      1.3.2                hc0fcb76_4    conda-forge
+zlib-ng                   2.3.3                hce19668_1    conda-forge
+zstd                      1.6.0                h5c3369b_0    conda-forge

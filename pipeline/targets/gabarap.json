@@ -1,0 +1,16 @@
+{
+  "gab_hps": {
+    "dialect": 2,
+    "input": "__RFP_ROOT__/targets/data/7ZKR.cif",
+    "contig": "12,/0,A3-117",
+    "cyclic_chains": ["A"],
+    "select_hotspots": {
+      "A48": "NZ",
+      "A50": "NZ",
+      "A51": "OH",
+      "A52": "CD1,CD2",
+      "A62": "CZ",
+      "A65": "CD1,CD2"
+    }
+  }
+}

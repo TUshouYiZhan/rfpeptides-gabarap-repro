@@ -1,0 +1,322 @@
+#!/bin/bash
+# =============================================================================
+#  bootstrap.sh -- 种子脚本：在一台全新的 Linux 账号上从零重建 RFpeptides 复现环境
+#
+#   用法:
+#     bash bootstrap.sh              # conda 环境 + 权重 + 脚本（不含数据库）
+#     bash bootstrap.sh --with-db    # 再加 UniRef30 2302（~100 GB 下载 / 580 GB 磁盘）
+#     RFP_ROOT=/some/dir bash bootstrap.sh
+#     bash bootstrap.sh --root=/some/dir
+#     bash bootstrap.sh --no-pyro    # 不装 PyRosetta（只装 RFD3/MPNN + ColabFold）
+#     bash bootstrap.sh --threads=16 # 默认 OMP 线程数
+#
+#   全部步骤幂等：已存在的环境/权重/文件会跳过，可随时 Ctrl+C 后重跑续装。
+#   预计耗时（56 核机器、网速正常）: 环境 40-70 分钟 + 权重 20-40 分钟
+#   预计磁盘: 环境 ~11 GB + 权重 2.6 GB + 数据库 580 GB（--with-db）
+#
+#   为什么必须是这个组合（踩过的坑，不要随意改版本）:
+#     - CentOS 7 glibc 2.17：Miniconda 只能用 py310_24.1.2（更新的要求 glibc 2.28）
+#     - PyRosetta wheel 必须用 linux 变体（ubuntu 变体要 GLIBC_2.27，会 not found）
+#     - gcc 4.8.5 编不了新包：带 C 扩展的包一律走 conda-forge 或预编译 wheel
+#     - 不要安装 rc-foundry[rf3]：会拉 cuequivariance-ops-cu12 且要求 torch>=2.11
+#     - atomworks 必须 <3.1；biotite 必须 1.6.0；torch 用 2.6.0(cpu) 实测可用
+# =============================================================================
+set -u
+
+ROOT="${RFP_ROOT:-$HOME/rfpeptides}"
+WITH_DB=0
+WITH_PYRO=1
+THREADS="${RFP_THREADS:-16}"
+
+for a in "$@"; do
+  case "$a" in
+    --with-db)    WITH_DB=1 ;;
+    --no-pyro)    WITH_PYRO=0 ;;
+    --root=*)     ROOT="${a#--root=}" ;;
+    --threads=*)  THREADS="${a#--threads=}" ;;
+    -h|--help)    sed -n '2,22p' "$0"; exit 0 ;;
+    *) echo "未知参数: $a" >&2; exit 2 ;;
+  esac
+done
+
+SRC=$(cd "$(dirname "$0")" && pwd)
+CONDA="$ROOT/miniconda3"
+DL="$ROOT/download"
+
+say()  { printf '\n[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
+die()  { echo "ERROR: $*" >&2; exit 1; }
+
+# 下载器：有 aria2c 就多连接续传，否则 curl
+fetch() {  # $1=url  $2=保存路径
+  if [ -s "$2" ]; then
+    echo "  [skip] $(basename "$2") 已存在 ($(du -h "$2" | cut -f1))"
+    return 0
+  fi
+  mkdir -p "$(dirname "$2")"
+  if command -v aria2c >/dev/null 2>&1; then
+    aria2c -x 16 -s 16 -k 1M -c -d "$(dirname "$2")" -o "$(basename "$2")" "$1" \
+      || die "下载失败: $1"
+  else
+    curl -L --retry 5 -C - -o "$2" "$1" || die "下载失败: $1"
+  fi
+  echo "  [ok]   $(basename "$2") ($(du -h "$2" | cut -f1))"
+}
+
+echo "=============================================="
+echo " RFpeptides 环境 bootstrap"
+echo " ROOT   : $ROOT"
+echo " 包目录 : $SRC"
+echo " PyRosetta : $([ "$WITH_PYRO" = 1 ] && echo 装 || echo 跳过)"
+echo " 数据库 : $([ "$WITH_DB" = 1 ] && echo '会下载并建索引 (~100GB 下载 / 580GB 磁盘)' || echo '跳过 (--with-db 才装)')"
+echo "=============================================="
+echo "系统: $(uname -srm)  glibc: $(ldd --version 2>/dev/null | head -1 | awk '{print $NF}')"
+echo "磁盘: $(df -h "$HOME" 2>/dev/null | tail -1)"
+
+mkdir -p "$ROOT" "$ROOT/ckpt" "$ROOT/db" "$ROOT/logs" "$ROOT/download"
+
+# 若旧环境存在则提示一下（不会去动它）
+if [ -d "$CONDA/envs" ]; then
+  echo "检测到已有 conda 环境："
+  ls -1 "$CONDA/envs" 2>/dev/null | sed 's/^/  - /'
+  echo "（已存在的环境/权重会跳过，不会重装）"
+fi
+
+# ---------- 1. Miniconda ----------
+say "1. Miniconda3 (py310_24.1.2)"
+if [ -x "$CONDA/bin/conda" ]; then
+  echo "  [skip] $CONDA 已存在"
+else
+  SH="$DL/Miniconda3-py310_24.1.2-0-Linux-x86_64.sh"
+  if [ ! -s "$SH" ]; then
+    echo "  下载 Miniconda3 py310_24.1.2 ..."
+    curl -L --retry 3 -C - -o "$SH" \
+      "https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/Miniconda3-py310_24.1.2-0-Linux-x86_64.sh" \
+      || curl -L --retry 3 -C - -o "$SH" \
+      "https://repo.anaconda.com/miniconda/Miniconda3-py310_24.1.2-0-Linux-x86_64.sh" \
+      || die "Miniconda 下载失败"
+  fi
+  bash "$SH" -b -p "$CONDA" > "$ROOT/logs/miniconda.log" 2>&1 \
+    || die "Miniconda 安装失败，见 $ROOT/logs/miniconda.log"
+  echo "  [ok]   $CONDA"
+fi
+CONDA_BIN="$CONDA/bin/conda"
+
+# ---------- 2. pyro 环境 ----------
+if [ "$WITH_PYRO" = 1 ]; then
+  say "2. conda env pyro (PyRosetta + PyMOL)"
+  if [ ! -x "$CONDA/envs/pyro/bin/python" ]; then
+    "$CONDA_BIN" create -y -p "$CONDA/envs/pyro" python=3.10 > "$ROOT/logs/env_pyro.log" 2>&1 \
+      || die "创建 pyro 环境失败，见 $ROOT/logs/env_pyro.log"
+    echo "  [ok]   环境已创建"
+  else
+    echo "  [skip] pyro 环境已存在"
+  fi
+
+  if "$CONDA/envs/pyro/bin/python" -c "import pyrosetta" >/dev/null 2>&1; then
+    echo "  [skip] PyRosetta 已装"
+  else
+    WH="$DL/pyrosetta-2024.39+release.59628fb-cp310-cp310-linux_x86_64.whl"
+    fetch "https://graylab.jhu.edu/download/PyRosetta4/archive/release/PyRosetta4.Release.python310.linux.wheel/pyrosetta-2024.39+release.59628fb-cp310-cp310-linux_x86_64.whl" "$WH"
+    "$CONDA/envs/pyro/bin/pip" install --no-cache-dir "$WH" > "$ROOT/logs/pyrosetta.log" 2>&1 \
+      || die "PyRosetta 安装失败，见 $ROOT/logs/pyrosetta.log"
+    echo "  [ok]   PyRosetta"
+  fi
+
+  if "$CONDA/envs/pyro/bin/python" -c "import pymol" >/dev/null 2>&1; then
+    echo "  [skip] PyMOL 已装"
+  else
+    echo "  安装 pymol-open-source (conda-forge) ..."
+    "$CONDA_BIN" install -y -p "$CONDA/envs/pyro" -c conda-forge pymol-open-source \
+      >> "$ROOT/logs/env_pyro.log" 2>&1 \
+      || echo "  [warn] PyMOL 安装失败（不影响流水线）"
+  fi
+fi
+
+# ---------- 3. rfd3 环境 ----------
+say "3. conda env rfd3 (RFD3 + ProteinMPNN)"
+if [ ! -x "$CONDA/envs/rfd3/bin/python" ]; then
+  "$CONDA_BIN" create -y -p "$CONDA/envs/rfd3" python=3.12 > "$ROOT/logs/env_rfd3.log" 2>&1 \
+    || die "创建 rfd3 环境失败"
+  echo "  [ok]   环境已创建"
+else
+  echo "  [skip] rfd3 环境已存在"
+fi
+RF_PIP="$CONDA/envs/rfd3/bin/pip"
+
+if "$CONDA/envs/rfd3/bin/python" -c "import torch" >/dev/null 2>&1; then
+  echo "  [skip] torch 已装"
+else
+  echo "  安装 torch 2.6.0+cpu ..."
+  "$RF_PIP" install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu \
+    >> "$ROOT/logs/env_rfd3.log" 2>&1 || die "torch 安装失败"
+fi
+
+if "$CONDA/envs/rfd3/bin/python" -c "import rfd3" >/dev/null 2>&1; then
+  echo "  [skip] rc-foundry / rfd3 已装"
+else
+  echo "  conda-forge: numpy / pandas / scipy / dm-tree / biotite=1.6.0 / pyarrow / pillow / rdkit ..."
+  "$CONDA_BIN" install -y -p "$CONDA/envs/rfd3" -c conda-forge \
+    "numpy>=2.0,!=2.5.0" "pandas>=2.0" scipy dm-tree "biotite=1.6.0" pyarrow pillow rdkit \
+    >> "$ROOT/logs/env_rfd3.log" 2>&1 || echo "  [warn] 部分 conda 包安装失败，继续"
+
+  echo "  pip: rc-foundry[rfd3] (--no-deps) + 纯 Python 依赖 + atomworks[ml] ..."
+  "$RF_PIP" install "rc-foundry[rfd3]" --no-deps >> "$ROOT/logs/env_rfd3.log" 2>&1 \
+    || die "rc-foundry 安装失败"
+  "$RF_PIP" install assertpy beartype einops einx environs hydra-core jaxtyping \
+      lightning loralib omegaconf opt_einsum rich rootutils toolz typer tqdm zstandard \
+      >> "$ROOT/logs/env_rfd3.log" 2>&1 || echo "  [warn] 纯 Python 依赖部分失败"
+  "$RF_PIP" install "atomworks[ml]>=3.0.2,<3.1" "ipykernel>=6.31.0" \
+      >> "$ROOT/logs/env_rfd3.log" 2>&1 || echo "  [warn] atomworks 安装失败"
+  # 若 pip 选了 3.1.x（要 biotite 2.0.0），强制钉回 3.0.4
+  "$RF_PIP" install "atomworks[ml]==3.0.4" --no-deps >> "$ROOT/logs/env_rfd3.log" 2>&1 || true
+
+  if "$CONDA/envs/rfd3/bin/python" -c "import rfd3, atomworks; print('rfd3/atomworks import OK')" >> "$ROOT/logs/env_rfd3.log" 2>&1; then
+    echo "  [ok]   rfd3 环境就绪"
+  else
+    echo "  [warn] rfd3 环境 import 失败，见 $ROOT/logs/env_rfd3.log"
+  fi
+fi
+
+# ---------- 4. cf 环境 ----------
+say "4. conda env cf (ColabFold / AlphaFold2)"
+if [ ! -x "$CONDA/envs/cf/bin/python" ]; then
+  "$CONDA_BIN" create -y -p "$CONDA/envs/cf" python=3.10 > "$ROOT/logs/env_cf.log" 2>&1 \
+    || die "创建 cf 环境失败"
+  echo "  [ok]   环境已创建"
+else
+  echo "  [skip] cf 环境已存在"
+fi
+CF_PIP="$CONDA/envs/cf/bin/pip"
+
+if "$CONDA/envs/cf/bin/python" -c "import colabfold" >/dev/null 2>&1; then
+  echo "  [skip] colabfold 已装"
+else
+  "$CF_PIP" install --only-binary=:all: "ml-dtypes==0.4.1" >> "$ROOT/logs/env_cf.log" 2>&1 || true
+  "$CF_PIP" install --only-binary=:all: "jax[cpu]==0.4.30" >> "$ROOT/logs/env_cf.log" 2>&1 || true
+  "$CONDA_BIN" install -y -p "$CONDA/envs/cf" -c conda-forge dm-tree pillow "pandas>=2.2,<3" \
+    >> "$ROOT/logs/env_cf.log" 2>&1 || true
+  "$CF_PIP" install --only-binary=:all: "colabfold[alphafold]" >> "$ROOT/logs/env_cf.log" 2>&1 \
+    || die "colabfold 安装失败，见 $ROOT/logs/env_cf.log"
+  echo "  [ok]   colabfold"
+fi
+
+# ---------- 5. 激活脚本 ----------
+say "5. 写出激活脚本 env.sh / env_rfd3.sh / env_cf.sh"
+cat > "$ROOT/env.sh" <<EOF
+source $CONDA/etc/profile.d/conda.sh
+conda activate pyro
+EOF
+cat > "$ROOT/env_rfd3.sh" <<EOF
+source $CONDA/etc/profile.d/conda.sh
+conda activate rfd3
+export OMP_NUM_THREADS=$THREADS
+export LD_LIBRARY_PATH=$CONDA/envs/rfd3/lib:\$LD_LIBRARY_PATH
+export FOUNDRY_CHECKPOINT_DIRS=$ROOT/ckpt
+export PATH=$CONDA/envs/rfd3/bin:\$PATH
+EOF
+cat > "$ROOT/env_cf.sh" <<EOF
+source $CONDA/etc/profile.d/conda.sh
+conda activate cf
+export PATH=$CONDA/envs/cf/bin:\$PATH
+unset DISPLAY
+export MPLBACKEND=Agg
+EOF
+echo "  [ok]   $ROOT/env.sh, env_rfd3.sh, env_cf.sh"
+
+# ---------- 6. 权重 ----------
+say "6. 模型权重 -> $ROOT/ckpt"
+mkdir -p "$ROOT/ckpt"
+
+if [ -x "$CONDA/envs/rfd3/bin/foundry" ]; then
+  FOUNDRY="$CONDA/envs/rfd3/bin/foundry"
+else
+  FOUNDRY=""
+  echo "  [warn] 未找到 foundry 可执行文件，跳过权重下载"
+fi
+
+if [ -n "$FOUNDRY" ]; then
+  if [ ! -s "$ROOT/ckpt/rfd3_latest.ckpt" ]; then
+    echo "  foundry install rfd3 ..."
+    "$FOUNDRY" install rfd3 --checkpoint-dir "$ROOT/ckpt" > "$ROOT/logs/weights.log" 2>&1 \
+      || echo "  [warn] rfd3 权重下载失败（稍后可重跑 bash bootstrap.sh 续装）"
+  else
+    echo "  [skip] rfd3_latest.ckpt"
+  fi
+  for m in proteinmpnn ligandmpnn solublempnn; do
+    "$FOUNDRY" install "$m" --checkpoint-dir "$ROOT/ckpt" >> "$ROOT/logs/weights.log" 2>&1 || true
+  done
+  ls -lh "$ROOT/ckpt/" 2>/dev/null | sed 's/^/    /'
+fi
+
+# ---------- 7. UniRef30 数据库 ----------
+if [ "$WITH_DB" = 1 ]; then
+  say "7. UniRef30 2302 数据库（下载 102.9 GB + 解压 + 建索引，约 1-3 小时）"
+  if [ -d "$ROOT/db/uniref30_2302_db" ]; then
+    echo "  [skip] $ROOT/db/uniref30_2302_db 已存在"
+  else
+    TGZ="$ROOT/db/uniref30_2302.tar.gz"
+    if [ ! -s "$TGZ" ]; then
+      echo "  下载 uniref30_2302.tar.gz (102.9 GB) ... 可 Ctrl+C，重跑会续传"
+      if command -v aria2c >/dev/null 2>&1; then
+        aria2c -x 16 -s 16 -k 1M -c -d "$ROOT/db" -o uniref30_2302.tar.gz \
+          "https://wwwuser.gwdg.de/~compbiol/colabfold/uniref30_2302.tar.gz" \
+          || die "数据库下载失败"
+      else
+        curl -L --retry 10 -C - -o "$TGZ" \
+          "https://wwwuser.gwdg.de/~compbiol/colabfold/uniref30_2302.tar.gz" \
+          || die "数据库下载失败"
+      fi
+    fi
+    echo "  解压 ..."
+    tar -xzf "$TGZ" -C "$ROOT/db" || die "解压失败"
+    MM="$CONDA/envs/cf/bin/mmseqs"
+    [ -x "$MM" ] || die "未找到 mmseqs（colabfold 应当自带在 $CONDA/envs/cf/bin）"
+    cd "$ROOT/db"
+    echo "  mmseqs tsv2exprofiledb ..."
+    "$MM" tsv2exprofiledb uniref30_2302 uniref30_2302_db > "$ROOT/logs/tsv2db.log" 2>&1 \
+      || die "tsv2exprofiledb 失败，见 $ROOT/logs/tsv2db.log"
+    echo "  mmseqs createindex ..."
+    "$MM" createindex uniref30_2302_db tmp --remove-tmp-files 1 > "$ROOT/logs/index.log" 2>&1 \
+      || die "createindex 失败，见 $ROOT/logs/index.log"
+    echo "  [ok]   UniRef30 就绪 ($(du -sh "$ROOT/db" | cut -f1))"
+  fi
+else
+  say "7. 跳过 UniRef30 数据库（需要时重跑: bash bootstrap.sh --with-db）"
+fi
+
+# ---------- 8. 部署脚本 ----------
+say "8. 部署脚本（install.sh --force）"
+RFP_ROOT="$ROOT" bash "$SRC/install.sh" --force || die "install.sh 失败"
+
+# ---------- 9. 自检 ----------
+say "9. 自检"
+SELF="$ROOT/selfcheck.sh"
+cat > "$SELF" <<EOF
+#!/bin/bash
+echo "===== 系统 ====="
+uname -srm
+echo "===== pyro ====="
+[ -x "$CONDA/envs/pyro/bin/python" ] && "$CONDA/envs/pyro/bin/python" -c "import pyrosetta; pyrosetta.init('-mute all'); print('pyro OK')" 2>&1 | tail -1 || echo "pyro 环境不存在"
+[ -x "$CONDA/envs/pyro/bin/pymol" ] && echo "pymol OK" || echo "pymol 不存在"
+echo "===== rfd3 ====="
+[ -x "$CONDA/envs/rfd3/bin/python" ] && "$CONDA/envs/rfd3/bin/python" -c "import rfd3, atomworks; print('rfd3 OK')" 2>&1 | tail -1 || echo "rfd3 环境不存在"
+[ -x "$CONDA/envs/rfd3/bin/rfd3" ] && which "$CONDA/envs/rfd3/bin/rfd3" >/dev/null && echo "rfd3 exe OK"
+[ -x "$CONDA/envs/rfd3/bin/mpnn" ] && echo "mpnn exe OK"
+ls -lh "$ROOT/ckpt/" 2>/dev/null
+echo "===== cf ====="
+[ -x "$CONDA/envs/cf/bin/colabfold_batch" ] && "$CONDA/envs/cf/bin/colabfold_batch" --help >/dev/null 2>&1 && echo "colabfold OK"
+[ -x "$CONDA/envs/cf/bin/mmseqs" ] && echo "mmseqs OK"
+echo "===== 数据库 ====="
+[ -d "$ROOT/db/uniref30_2302_db" ] && echo "UniRef30 OK" || echo "UniRef30 未安装（--with-db）"
+echo "===== 磁盘 ====="
+du -sh "$ROOT"/* 2>/dev/null | sort -h | tail -8
+EOF
+chmod +x "$SELF"
+bash "$SELF"
+
+echo
+echo "=============================================="
+echo " 完成。后续："
+echo "   bash $ROOT/run_target.sh gabarap --check"
+echo "   RFP_OUT=$ROOT/output bash $ROOT/run_target.sh gabarap --n-backbones 4 --rounds 2 --top 8 --to 4"
+echo "=============================================="

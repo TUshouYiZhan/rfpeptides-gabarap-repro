@@ -1,0 +1,47 @@
+absl-py==1.4.0
+alphafold-colabfold==2.3.18
+appdirs==1.4.4
+attrs @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_attrs_1773935801/work
+biopython==1.85
+certifi==2026.11.20
+charset-normalizer==3.5.3
+chex==0.1.86
+colabfold==1.6.2
+contextlib2==21.6.0
+contourpy==1.3.2
+cycler==0.12.1
+dm-haiku==0.0.16
+dm-tree @ file:///home/conda/feedstock_root/build_artifacts/dm-tree_1786066978419/work
+fonttools==4.65.0
+idna==3.21
+immutabledict==4.3.1
+importlib_metadata==8.9.0
+jax==0.6.2
+jaxlib==0.6.2
+jmp==0.0.4
+kiwisolver==1.5.1
+matplotlib==3.10.9
+ml-collections==0.1.0
+ml_dtypes==0.5.1
+numpy @ file:///home/conda/feedstock_root/build_artifacts/numpy_1747544640217/work/dist/numpy-2.2.6-cp310-cp310-linux_x86_64.whl#sha256=d6d964caeef85d00073d27cd62b46883d275b3d8162f723f0fcabbd0b3cc3f9d
+opt_einsum==3.4.0
+orjson==3.13.0
+packaging==26.3
+pandas==2.2.3
+pillow @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_pillow_1782912080/work
+py3Dmol==2.5.5
+pyparsing==3.3.3
+python-dateutil @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_python-dateutil_1751104122/work
+pytz @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_pytz_1785077087/work
+PyYAML==6.0.4
+requests==2.34.2
+scipy==1.15.3
+six @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_six_1753199211/work
+tabulate==0.10.0
+toolz==1.2.0
+tqdm==4.70.1
+typing_extensions==4.16.0
+tzdata @ file:///home/conda/feedstock_root/build_artifacts/python-tzdata_1783704735836/work
+urllib3==2.8.0
+wrapt @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_wrapt_1788174910/work
+zipp==4.1.2
