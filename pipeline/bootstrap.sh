@@ -229,6 +229,15 @@ else
   echo "  [ok]   colabfold"
 fi
 
+# mmseqs 不是 colabfold 的依赖，必须单独装（bioconda）；colabfold_search 内部会调它
+if [ ! -x "$CONDA/envs/cf/bin/mmseqs" ]; then
+  "$CONDA_BIN" install -y -p "$CONDA/envs/cf" -c conda-forge -c bioconda mmseqs2 \
+    >> "$ROOT/logs/env_cf.log" 2>&1 || die "mmseqs2 安装失败，见 $ROOT/logs/env_cf.log"
+  echo "  [ok]   mmseqs2"
+else
+  echo "  [skip] mmseqs2 已装"
+fi
+
 # ---------- 5. 激活脚本 ----------
 say "5. 写出激活脚本 env.sh / env_rfd3.sh / env_cf.sh"
 cat > "$ROOT/env.sh" <<EOF
