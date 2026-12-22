@@ -3,6 +3,8 @@
 | 文件 | 内容 |
 |---|---|
 | [REBUILD.md](REBUILD.md) | 手工重建环境的逐步手册（bootstrap.sh 的"可读版"）：三套 conda env 的包清单与安装顺序、PyRosetta wheel、权重下载、UniRef30 数据库、踩坑表 |
+| [positive_control_20_cyclic_peptides.md](positive_control_20_cyclic_peptides.md) | **阳性对照（20 条已知环肽）**：AF2 无环信息时对环肽核心构象的误差分布 + 假设检验（t 检验 p=0.0016、Wilcoxon p=0.0023、Spearman ρ=0.53）。用来评估 `rms_core ≤ 2 Å` 判据对环肽体系的可靠性 |
+| [positive_control_9HGD.md](positive_control_9HGD.md) | 单条 9HGD（GAB_D23）阳性对照（n=1，结论已被 20 条面板修正，保留作参考） |
 
 ## 未随仓库发布的两份 PDF
 

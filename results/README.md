@@ -114,6 +114,19 @@
 | c001 | DGYYDIVTGEII | −32.33 | 0.880 | 88.49 | 0.1814 | 0.81 |
 | c040 | EGILDLETGEIY | −23.27 | 0.900 | 90.68 | 0.1558 | 8.74 |
 
+### 阳性对照：20 条已知环肽（`panel20_*`）
+
+与方法学验证相关，不是 800 条设计的一部分。
+
+| 文件 | 内容 |
+|---|---|
+| `panel20_list.tsv` | 20 条 PDB ID / 肽长 / 肽序列 / 靶点长 / 靶点序列 / 晶体 C–N |
+| `panel20.fa` | 喂给 AF2 的 FASTA（`>id` + `肽序列:靶点序列`，不含环信息） |
+| `panel20_geom.tsv` | 逐条几何与置信度：`cryst_CN`/`af2_CN`、`rms_all`/`rms_core`/`rms_term`、`max_dev`、`pepLDDT`/`ipTM`/`iPAE_n`、`note` |
+| `panel20_stats.txt` | `stats_panel.py` 的完整输出（描述统计 + 全部检验） |
+
+详见 [docs/positive_control_20_cyclic_peptides.md](../docs/positive_control_20_cyclic_peptides.md)。
+
 ### 其他
 
 - `final40_map.tsv` — `tag ↔ design_pdb ↔ seq`（`design_pdb` 列留空，服务器路径已去掉；要还原用 `clusters_342.tsv` 的 `rep_file`）。

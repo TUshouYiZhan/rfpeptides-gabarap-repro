@@ -1,5 +1,9 @@
 # 阳性对照：9HGD 环肽（GAB_D23）在 AF2 中的表现
 
+> ⚠️ **本文是 n=1 的单条对照。** 后续 20 条已知环肽的阳性对照（`positive_control_20_cyclic_peptides.md`）
+> 表明 AF2 在无环信息时对环肽核心构象整体不可靠（中位误差 4.89 Å，仅 15% ≤2 Å）——
+> 9HGD 的 0.82 Å 属于个例，**本文"AF2 对环肽核心可靠"的推断已被修正**。数据保留作为同一设置下的数值参考。
+
 - 靶点：GABARAP，PDB 9HGD，晶体分辨率 1.50 Å
 - 肽：GAB_D23，序列 `LEDGWVDIETGKE`，13 残基，**环肽**（晶体 C(13)-N(1) = 1.33 Å）
 - AF2：ColabFold 1.6.2，alphafold2_multimer_v3，model_1 seed_000，1 recycle，CPU

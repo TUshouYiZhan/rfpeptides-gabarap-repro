@@ -93,6 +93,8 @@ RFD3 骨架生成  →  ProteinMPNN 序列设计 ↔ FastRelax 环化精修 ×4 
 | `collect_final.py` | 汇总各轮 sequence / confidence / recovery |
 | `viz_clusters.py` | 聚类结果 HTML 图 |
 | `viz_clusters_mpl.py` | 聚类结果 6 张 matplotlib PNG |
+| `analyze_panel.py` | 阳性对照 20 条：晶体 vs AF2 的环几何、核心/末端 RMSD、置信度对比 |
+| `stats_panel.py` | 阳性对照的统计检验（单样本 t、配对 Wilcoxon、Spearman、Mann-Whitney） |
 
 ---
 
@@ -177,6 +179,26 @@ nohup bash run_target.sh gabarap --n-backbones 200 --rounds 4 --jobs 4 --threads
 | NEG scrambled（打乱序） | 0.820 | — | 只靠 ipTM 不够——打乱序也能 0.82 |
 | BAD（差设计） | 0.310–0.350 | 30–38 | 阴性 |
 | c001（最终候选） | 0.880 | 88.5 | 单项与阳性相当，但几何 rmsd 0.81 Å |
+
+---
+
+## 阳性对照：AF2 对环肽可靠性的评估（20 条已知环肽）
+
+本仓库用 ColabFold AF2 做 Stage 5 自洽性验证，但 **AF2 的输入是线性序列、不含环信息**。
+为量化这一偏差，另从 PDB 取了 **20 条有晶体结构的头尾环肽**（与本设计无关），
+同样只给序列跑 AF2、再和晶体结构比：
+
+- 核心 Cα RMSD（去掉首尾各 2 个残基）：**中位 4.89 Å**，仅 **3/20（15%）≤ 2 Å**；
+- 20/20 的环都被张开（AF2 预测 C–N 5.5–32.4 Å，晶体 1.31–1.55 Å）；
+- 单样本 t 检验（H0：平均核心误差 = 2.0 Å）：t=3.673，**p=0.0016**；
+- 开环程度 vs 核心误差：Spearman ρ=0.526，**p=0.017**（控制肽长后 ρ_partial=0.367，p=0.12，趋势）；
+- 末端误差 > 核心误差（配对 Wilcoxon p=0.0023）。
+
+**含义**：`rms_core ≤ 2 Å` 这条判据对环肽体系**偏严**，38 条 D 级设计应理解为
+「AF2 未能验证」而非「设计失败」；c001 仍是唯一四项判据全过的候选（核心 0.81 Å、
+pLDDT 88.5、ipTM 0.88），但其正确性属自洽性证据，需实验验证。
+详见 [docs/positive_control_20_cyclic_peptides.md](docs/positive_control_20_cyclic_peptides.md)，
+输入与结果在 `results/tables/panel20_*`。
 
 ---
 
