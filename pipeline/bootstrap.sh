@@ -9,6 +9,7 @@
 #     bash bootstrap.sh --root=/some/dir
 #     bash bootstrap.sh --db-src=/old/db  # 直接复用已建好的 UniRef30 数据库（符号链接，不下载）
 #     bash bootstrap.sh --ckpt-src=/old/ckpt  # 从旧 root 直接复用模型权重（foundry 下载偶发截断）
+#     bash bootstrap.sh --with-rf3   # 再下载 RF3 预测权重（~3.0 GB，用于环肽复合物结构校验）
 #     bash bootstrap.sh --no-pyro    # 不装 PyRosetta（只装 RFD3/MPNN + ColabFold）
 #     bash bootstrap.sh --threads=16 # 默认 OMP 线程数
 #
@@ -27,6 +28,7 @@ set -u
 
 ROOT="${RFP_ROOT:-$HOME/rfpeptides}"
 WITH_DB=0
+WITH_RF3=0
 DB_SRC=""
 CKPT_SRC=""
 WITH_PYRO=1
@@ -35,12 +37,13 @@ THREADS="${RFP_THREADS:-16}"
 for a in "$@"; do
   case "$a" in
     --with-db)    WITH_DB=1 ;;
+    --with-rf3)   WITH_RF3=1 ;;
     --db-src=*)   DB_SRC="${a#--db-src=}"; WITH_DB=1 ;;
     --ckpt-src=*) CKPT_SRC="${a#--ckpt-src=}" ;;
     --no-pyro)    WITH_PYRO=0 ;;
     --root=*)     ROOT="${a#--root=}" ;;
     --threads=*)  THREADS="${a#--threads=}" ;;
-    -h|--help)    sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help)    sed -n '2,26p' "$0"; exit 0 ;;
     *) echo "未知参数: $a" >&2; exit 2 ;;
   esac
 done
@@ -183,9 +186,9 @@ fi
 if "$CONDA/envs/rfd3/bin/python" -c "import rfd3" >/dev/null 2>&1; then
   echo "  [skip] rc-foundry / rfd3 已装"
 else
-  echo "  conda-forge: numpy / pandas / scipy / dm-tree / biotite=1.6.0 / pyarrow / pillow / rdkit ..."
+  echo "  conda-forge: numpy / pandas / scipy / dm-tree / biotite=1.6.0 / pyarrow / pillow / rdkit / numba ..."
   "$CONDA_BIN" install -y -p "$CONDA/envs/rfd3" -c conda-forge \
-    "numpy>=2.0,!=2.5.0" "pandas>=2.0" scipy dm-tree "biotite=1.6.0" pyarrow pillow rdkit \
+    "numpy>=2.0,!=2.5.0" "pandas>=2.0" scipy dm-tree "biotite=1.6.0" pyarrow pillow rdkit numba \
     >> "$ROOT/logs/env_rfd3.log" 2>&1 || echo "  [warn] 部分 conda 包安装失败，继续"
 
   echo "  pip: rc-foundry[rfd3] (--no-deps) + 纯 Python 依赖 + atomworks[ml] ..."
@@ -267,7 +270,7 @@ mkdir -p "$ROOT/ckpt"
 
 # 从旧 root 直接拷贝权重（可选）。foundry 下载偶发截断（曾把 81 MB 报成 Successfully installed）
 if [ -n "$CKPT_SRC" ]; then
-  for f in rfd3_latest.ckpt proteinmpnn_v_48_020.pt ligandmpnn_v_32_010_25.pt solublempnn_v_48_020.pt; do
+  for f in rfd3_latest.ckpt proteinmpnn_v_48_020.pt ligandmpnn_v_32_010_25.pt solublempnn_v_48_020.pt rf3_foundry_01_24_latest_remapped.ckpt; do
     if [ -s "$CKPT_SRC/$f" ] && [ ! -s "$ROOT/ckpt/$f" ]; then
       cp -f "$CKPT_SRC/$f" "$ROOT/ckpt/$f" && echo "  [copy] $f"
     fi
@@ -299,6 +302,22 @@ if [ -n "$FOUNDRY" ]; then
     if [ "$ck_n" -lt 2000000000 ]; then
       echo "  [warn] rfd3_latest.ckpt 只有 $((ck_n / 1048576)) MB（应约 2566 MB）—— 下载被截断"
       echo "         重跑本脚本，或用 --ckpt-src=/old_root/ckpt 直接复用已有权重"
+    fi
+  fi
+  # RF3 预测权重（可选，--with-rf3）：rf3 fold 用，正常约 3.04 GB
+  if [ "$WITH_RF3" = 1 ]; then
+    if [ ! -s "$ROOT/ckpt/rf3_foundry_01_24_latest_remapped.ckpt" ]; then
+      echo "  foundry install rf3 ..."
+      "$FOUNDRY" install rf3 --checkpoint-dir "$ROOT/ckpt" > "$ROOT/logs/weights_rf3.log" 2>&1 \
+        || echo "  [warn] RF3 权重下载失败（稍后可重跑 bash bootstrap.sh --with-rf3 续装）"
+    else
+      echo "  [skip] rf3_foundry_01_24_latest_remapped.ckpt"
+    fi
+    if [ -f "$ROOT/ckpt/rf3_foundry_01_24_latest_remapped.ckpt" ]; then
+      ck_n=$(stat -c %s "$ROOT/ckpt/rf3_foundry_01_24_latest_remapped.ckpt" 2>/dev/null || echo 0)
+      if [ "$ck_n" -lt 2500000000 ]; then
+        echo "  [warn] RF3 权重只有 $((ck_n / 1048576)) MB（应约 2898 MB）—— 下载被截断"
+      fi
     fi
   fi
 fi
