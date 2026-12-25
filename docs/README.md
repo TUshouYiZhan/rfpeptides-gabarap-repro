@@ -7,6 +7,7 @@
 | [positive_control_9HGD.md](positive_control_9HGD.md) | 单条 9HGD（GAB_D23）阳性对照（n=1，结论已被 20 条面板修正，保留作参考） |
 | [rf3_validation_c001.md](rf3_validation_c001.md) | RF3（原生支持 `cyclic_chains`）对 c001 的单条校验（n=1；批量结果见下一行） |
 | [rf3_batch_validation.md](rf3_batch_validation.md) | **RF3 批量校验**：panel20（RF3 core 中位 1.55 Å、14/20 ≤2 Å，配对 Wilcoxon p=0.0083，显著优于 AF2 的 4.89 Å / 3/20）+ top40（core 中位 3.41 Å、17/40 ≤2 Å；RF3 四判据全过 4 条：c001/c005/c017/c027） |
+| [rf3_negative_controls.md](rf3_negative_controls.md) | **RF3 阴性对照**：A 打乱序列（0/4 通过四判据）+ B 界面丙氨酸突变（7/8 通过），Fisher p=0.0101；说明四判据测「折叠自洽性」不是「亲和力」 |
 
 ## 未随仓库发布的两份 PDF
 
